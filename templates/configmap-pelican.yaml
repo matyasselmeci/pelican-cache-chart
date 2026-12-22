@@ -72,6 +72,15 @@ So we mount it at cert-orig instead (see deployment.yaml). */}}
 
     Logging.LogLocation: "/var/log/pelican/pelican.log"
     Logging.Level: {{ .Values.loggingConfig.level | quote }}
+    {{- if eq .Values.loggingConfig.rotateMode "external" }}
+    Logging.Rotation.Disable: true
+    {{- else }}
+    Logging.Rotation.Frequency: {{ .Values.loggingConfig.rotateNative.frequency | quote }}
+    Logging.Rotation.MaxSize: {{ .Values.loggingConfig.rotateNative.maxSize | quote }}
+    Logging.Rotation.MaxRetentionPeriod: {{ .Values.loggingConfig.rotateNative.maxRetentionPeriod | quote }}
+    Logging.Rotation.MaxRetentionSize: {{ .Values.loggingConfig.rotateNative.maxRetentionSize | quote }}
+    Logging.Rotation.DisableCompress: {{ .Values.loggingConfig.rotateNative.disableCompress }}
+    {{- end }}
     {{- if .Values.loggingConfig.cache }}
     Logging.Cache:
       {{- toYaml .Values.loggingConfig.cache | nindent 6 }}

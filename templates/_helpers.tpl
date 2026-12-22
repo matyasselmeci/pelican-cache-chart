@@ -113,6 +113,15 @@ Validate required values and conditional requirements.
 {{- $loggingPersist := .Values.logging.persistence.separateVolume }}
 {{- $databasePersist := .Values.database.persistence.separateVolume }}
 
+{{- if hasKey .Values.loggingConfig "rotateSize" }}
+  {{- fail "loggingConfig.rotateSize was removed; use loggingConfig.rotateExternal.size instead" }}
+{{- end }}
+{{- if hasKey .Values.loggingConfig "rotateCount" }}
+  {{- fail "loggingConfig.rotateCount was removed; use loggingConfig.rotateExternal.count instead" }}
+{{- end }}
+{{- if not (has .Values.loggingConfig.rotateMode (list "external" "native")) }}
+  {{- fail "loggingConfig.rotateMode must be \"external\" or \"native\"" }}
+{{- end }}
 {{- if eq $cacheStorageType "pvc" }}
   {{- if not .Values.cache.pvc.existingClaim }}
     {{- if eq (trim (default "" .Values.cache.pvc.storageClass)) "" }}

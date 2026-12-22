@@ -105,10 +105,8 @@ logging:
     # -- unless you are using existingClaim.
     size: 50Gi
 
-# -- Replace logrotate with a sidecar for viewing logs.
+# -- Log-viewing sidecar resources (used with native rotation).
 logviewer:
-  # -- Log rotation must be configured separately when enabled.
-  enabled: false
   resources:
     requests:
       cpu: "1"
@@ -142,11 +140,22 @@ loggingConfig:
   #   Scitokens: warn
   #   Http: warn
   #   Xrd: warn
-  # -- Logrotate file size threshold that triggers rotation (ignored by logviewer)
-  rotateSize: 500M
-  # -- Number of rotated log files to keep (ignored by logviewer)
-  rotateCount: 10
-
+  # -- "external" uses logrotate; "native" uses Pelican 26.0+ rotation.
+  # -- A future chart version may change the default.
+  rotateMode: external
+  rotateExternal:
+    # -- Logrotate file size threshold that triggers rotation.
+    size: 500M
+    # -- Number of rotated log files to keep.
+    count: 10
+  rotateNative:
+    # -- "none" disables calendar rotation; "daily" and "hourly" rotate at calendar boundaries.
+    frequency: none
+    maxSize: 500MB
+    # -- 0 disables the age limit; otherwise specify hours with an "h" suffix (e.g. 720h).
+    maxRetentionPeriod: "0"
+    maxRetentionSize: 50GB
+    disableCompress: false
 # -- Database configuration
 database:
   persistence:

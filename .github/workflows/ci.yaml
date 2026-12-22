@@ -73,10 +73,10 @@ jobs:
         run: |
           check_mounts() {
             local separate="$1"
-            local viewer="$2"
+            local mode="$2"
             shift 2
-            helm template test-release . "$@" --set logging.persistence.separateVolume="$separate" --set logging.persistence.storageClass=standard --set logviewer.enabled="$viewer" --show-only templates/deployment.yaml |
-              awk -v separate="$separate" -v viewer="$viewer" '
+            helm template test-release . "$@" --set logging.persistence.separateVolume="$separate" --set logging.persistence.storageClass=standard --set loggingConfig.rotateMode="$mode" --show-only templates/deployment.yaml |
+              awk -v separate="$separate" -v mode="$mode" '
                 /^        - name: pelican-cache$/ { container = "pelican-cache" }
                 /^        - name: logrotate$/ { container = "logrotate" }
                 /^        - name: logviewer$/ { container = "logviewer" }
@@ -92,15 +92,15 @@ jobs:
                   } else bad = 1
                 }
                 END {
-                  sidecar = viewer == "true" ? "logviewer" : "logrotate"
-                  other = viewer == "true" ? "logrotate" : "logviewer"
+                  sidecar = mode == "native" ? "logviewer" : "logrotate"
+                  other = mode == "native" ? "logrotate" : "logviewer"
                   if (bad || found["pelican-cache"] != 1 || found[sidecar] != 1 || found[other] != 0) exit 1
                 }
               '
           }
           for separate in false true; do
-            for viewer in false true; do
-              check_mounts "$separate" "$viewer" ${{ matrix.args }}
+            for mode in external native; do
+              check_mounts "$separate" "$mode" ${{ matrix.args }}
             done
           done
 
@@ -109,19 +109,61 @@ jobs:
           default="$(helm template test-release . ${{ matrix.args }})"
           printf '%s\n' "$default" | grep -F 'pelican.logrotate: |'
           printf '%s\n' "$default" | grep -F 'mountPath: /etc/logrotate.d/'
-          viewer="$(helm template test-release . ${{ matrix.args }} --set logviewer.enabled=true)"
+          printf '%s\n' "$default" | grep -F 'Logging.Rotation.Disable: true'
+          printf '%s\n' "$default" | grep -Fx '        size 500M'
+          printf '%s\n' "$default" | grep -Fx '        rotate 10'
+          viewer="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=native)"
           printf '%s\n' "$viewer" | grep -F 'image: "alpine:latest"'
           printf '%s\n' "$viewer" | grep -F 'command: ["sleep", "infinity"]'
+          printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.Frequency: "none"'
+          printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.MaxSize: "500MB"'
+          printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.MaxRetentionPeriod: "0"'
+          printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.MaxRetentionSize: "50GB"'
+          printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.DisableCompress: false'
           if printf '%s\n' "$viewer" | grep -E 'logrotate|log-rotate-config'; then
-            echo "::error::Logrotate configuration is present with logviewer enabled"
+            echo "::error::Logrotate configuration is present in native mode"
             exit 1
           fi
+          if printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.Disable:'; then
+            echo "::error::Native rotation is disabled"
+            exit 1
+          fi
+
+      - name: Check rotation settings and removed options
+        run: |
+          current="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateExternal.size=50M --set loggingConfig.rotateExternal.count=0)"
+          printf '%s\n' "$current" | grep -Fx '        size 50M'
+          printf '%s\n' "$current" | grep -Fx '        rotate 0'
+          native="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=native --set loggingConfig.rotateNative.frequency=hourly --set loggingConfig.rotateNative.maxSize=42MB --set loggingConfig.rotateNative.maxRetentionPeriod=24h --set loggingConfig.rotateNative.maxRetentionSize=12GB --set loggingConfig.rotateNative.disableCompress=true)"
+          printf '%s\n' "$native" | grep -F 'Logging.Rotation.Frequency: "hourly"'
+          printf '%s\n' "$native" | grep -F 'Logging.Rotation.MaxSize: "42MB"'
+          printf '%s\n' "$native" | grep -F 'Logging.Rotation.MaxRetentionPeriod: "24h"'
+          printf '%s\n' "$native" | grep -F 'Logging.Rotation.MaxRetentionSize: "12GB"'
+          printf '%s\n' "$native" | grep -F 'Logging.Rotation.DisableCompress: true'
+          for mode in external native; do
+            for setting in rotateSize rotateCount; do
+              if removed="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode="$mode" --set loggingConfig.rotateExternal.size=50M --set loggingConfig.rotateExternal.count=0 --set loggingConfig."$setting"=0 2>&1)"; then
+                echo "::error::Removed option $setting was not rejected in $mode mode"
+                exit 1
+              fi
+              case "$setting" in
+                rotateSize) replacement=size ;;
+                rotateCount) replacement=count ;;
+              esac
+              printf '%s\n' "$removed" | grep -F "loggingConfig.$setting was removed; use loggingConfig.rotateExternal.$replacement instead"
+            done
+          done
+          if invalid="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=invalid 2>&1)"; then
+            echo "::error::Invalid rotation mode was not rejected"
+            exit 1
+          fi
+          printf '%s\n' "$invalid" | grep -F 'loggingConfig.rotateMode must be "external" or "native"'
 
       - name: Check independent sidecar resources
         run: |
           check_resources() {
-            local viewer="$1" sidecar="$2" expected="$3"
-            helm template test-release . ${{ matrix.args }} --set logviewer.enabled="$viewer" \
+            local mode="$1" sidecar="$2" expected="$3"
+            helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode="$mode" \
               --set logrotate.resources.requests.cpu=333m --set logviewer.resources.requests.cpu=777m \
               --show-only templates/deployment.yaml |
               awk -v sidecar="$sidecar" -v expected="$expected" '
@@ -131,8 +173,8 @@ jobs:
                 END { if (found != 1) exit 1 }
               '
           }
-          check_resources false logrotate 333m
-          check_resources true logviewer 777m
+          check_resources external logrotate 333m
+          check_resources native logviewer 777m
 
   required-values:
     name: Required values validation

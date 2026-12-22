@@ -62,7 +62,7 @@ The chart deploys a single Pod with two containers:
 |---|---|---|
 | `pelican-cache` | Main Pelican cache process | No |
 | `logrotate` | Rotates Pelican log files; can also be used to view them | Default sidecar |
-| `logviewer` | Provides tools for viewing Pelican log files without logrotate | Replaces `logrotate` when enabled |
+| `logviewer` | Provides tools for viewing Pelican log files without logrotate | Used with native rotation |
 
 ### Pelican Configuration
 
@@ -131,6 +131,17 @@ Set `issuerKey.existingSecret` to that Secret name.
 
 ### Logging (customization required)
 
+Log rotation can be handled by either the "logrotate" sidecar (external rotation) or by Pelican itself (native rotation).
+The default is external rotation.
+Native rotation requires Pelican 26 or newer.
+Selecting native rotation adds a "logviewer" sidecar for viewing logs.
+
+Select log rotation mode with `loggingConfig.rotateMode: external` or `loggingConfig.rotateMode: native`,
+then configure the parameters with either `loggingConfig.rotateExternal.*` or `loggingConfig.rotateNative.*`, respectively.
+Note the suffix differences for `loggingConfig.rotateExternal` (uses "M" for megabytes) versus `loggingConfig.rotateNative` (uses "MB" and "GB" for megabytes and gigabytes).
+
+**Note:** Previous versions of this chart used `loggingConfig.rotateSize` and `loggingConfig.rotateCount` for external rotation. Those parameters have been removed; use `loggingConfig.rotateExternal.size` and `loggingConfig.rotateExternal.count` instead.
+
 | Parameter | Default | Description |
 |---|---|---|
 | `logging.persistence.separateVolume` | `true` | Provision a dedicated PVC for `/var/log/pelican`; when `false`, the `pelican` directory on the data volume is mounted at `/var/log/pelican` and also accessible at `/cache/pelican`. |
@@ -139,14 +150,15 @@ Set `issuerKey.existingSecret` to that Secret name.
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `logviewer.enabled` | `false` | Replace logrotate with an Alpine log-viewing sidecar |
-| `loggingConfig.rotateSize` | `500M` | Logrotate file size threshold; ignored when `logviewer.enabled` is `true` |
-| `loggingConfig.rotateCount` | `10` | Number of rotated log files to keep; ignored when `logviewer.enabled` is `true` |
+| `loggingConfig.rotateMode` | `external` | `external` uses logrotate; `native` uses Pelican's rotation and the logviewer sidecar |
+| `loggingConfig.rotateExternal.size` | `500M` | Rotate logs after they reach this size |
+| `loggingConfig.rotateExternal.count` | `10` | Number of rotated files kept |
+| `loggingConfig.rotateNative.maxSize` | `500MB` | Rotate logs after they reach this size; `0` disables size-based rotation |
+| `loggingConfig.rotateNative.maxRetentionSize` | `50GB` | Delete old logs after the total size reaches this limit; `0` disables the size limit |
+| `loggingConfig.rotateNative.frequency` | `none` | Rotate logs based on time; can be `daily`, `hourly`, or `none` to disable time-based rotation |
+| `loggingConfig.rotateNative.maxRetentionPeriod` | `0` | Delete old logs after they reach this age; `0` disables the age limit; otherwise specify hours with an `h` suffix, e.g. `720h` |
+| `loggingConfig.rotateNative.disableCompress` | `false` | Do not compress rotated log files |
 
-With `logviewer.enabled: true`, the chart does not configure log rotation.
-Configure Pelican's own log rotation separately to avoid unbounded log growth.
-For example, view logs with `kubectl exec -it <pod> -c logviewer -- less /var/log/pelican/<logfile>`.
-The viewer uses `alpine:latest` and its own `logviewer.resources` settings.
 
 ### Database (customization required)
 
@@ -277,6 +289,9 @@ Note: When `hostNetwork` is enabled, a Service does not get created, in which ca
 | `service.annotations` | `{}` | Extra annotations (external-dns, metallb, etc.) |
 
 ### Resources (customization optional)
+
+`logrotate` options are only used if the logrotate sidecar is enabled with `loggingConfig.rotateMode: external`.
+`logviewer` options are only used if using native Pelican log rotation with `loggingConfig.rotateMode: native`.
 
 | Parameter | Default | Description |
 |---|---|---|

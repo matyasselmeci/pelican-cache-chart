@@ -1,4 +1,4 @@
-{{- if not .Values.logviewer.enabled }}
+{{- if eq .Values.loggingConfig.rotateMode "external" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,9 +10,9 @@ data:
     /var/log/pelican/*.log {
         compress
         copytruncate
-        size {{ .Values.loggingConfig.rotateSize }}
+        size {{ .Values.loggingConfig.rotateExternal.size }}
         missingok
         notifempty
-        rotate {{ .Values.loggingConfig.rotateCount }}
+        rotate {{ .Values.loggingConfig.rotateExternal.count }}
     }
 {{- end }}
