@@ -62,7 +62,7 @@ The chart deploys a single Pod with two containers:
 |---|---|---|
 | `pelican-cache` | Main Pelican cache process | No |
 | `logrotate` | Rotates Pelican log files; can also be used to view them | Default sidecar |
-| `logviewer` | Provides tools for viewing Pelican log files without logrotate | Used with native rotation |
+| `logviewer` | Provides tools for viewing Pelican log files without logrotate | Used with built-in rotation |
 
 ### Pelican Configuration
 
@@ -131,14 +131,14 @@ Set `issuerKey.existingSecret` to that Secret name.
 
 ### Logging (customization required)
 
-Log rotation can be handled by either the "logrotate" sidecar (external rotation) or by Pelican itself (native rotation).
+Log rotation can be handled by either the "logrotate" sidecar (external rotation) or by Pelican itself (built-in rotation).
 The default is external rotation.
-Native rotation requires Pelican 26 or newer.
-Selecting native rotation adds a "logviewer" sidecar for viewing logs.
+Built-in rotation requires Pelican 26 or newer.
+Selecting built-in rotation adds a "logviewer" sidecar for viewing logs.
 
-Select log rotation mode with `loggingConfig.rotateMode: external` or `loggingConfig.rotateMode: native`,
-then configure the parameters with either `loggingConfig.rotateExternal.*` or `loggingConfig.rotateNative.*`, respectively.
-Note the suffix differences for `loggingConfig.rotateExternal` (uses "M" for megabytes) versus `loggingConfig.rotateNative` (uses "MB" and "GB" for megabytes and gigabytes).
+Select log rotation mode with `loggingConfig.rotateMode: external` or `loggingConfig.rotateMode: built-in`,
+then configure the parameters with either `loggingConfig.rotateExternal.*` or `loggingConfig.rotateBuiltIn.*`, respectively.
+Note the suffix differences for `loggingConfig.rotateExternal` (uses "M" for megabytes) versus `loggingConfig.rotateBuiltIn` (uses "MB" and "GB" for megabytes and gigabytes).
 
 **Note:** Previous versions of this chart used `loggingConfig.rotateSize` and `loggingConfig.rotateCount` for external rotation. Those parameters have been removed; use `loggingConfig.rotateExternal.size` and `loggingConfig.rotateExternal.count` instead.
 
@@ -150,14 +150,14 @@ Note the suffix differences for `loggingConfig.rotateExternal` (uses "M" for meg
 | `logging.persistence.size` | `50Gi` | Logging PVC size (used when creating a new PVC) |
 | `loggingConfig.level` | `INFO` | Global Pelican log level |
 | `loggingConfig.cache` | `{}` | Per-subsystem log levels (map, e.g. `{Pss: debug, Pfc: debug}`) |
-| `loggingConfig.rotateMode` | `external` | `external` uses logrotate; `native` uses Pelican's rotation and the logviewer sidecar |
+| `loggingConfig.rotateMode` | `external` | `external` uses logrotate; `built-in` uses Pelican's rotation and the logviewer sidecar |
 | `loggingConfig.rotateExternal.size` | `500M` | Rotate logs after they reach this size |
 | `loggingConfig.rotateExternal.count` | `10` | Number of rotated files kept |
-| `loggingConfig.rotateNative.maxSize` | `500MB` | Rotate logs after they reach this size; `0` disables size-based rotation |
-| `loggingConfig.rotateNative.maxRetentionSize` | `50GB` | Delete old logs after the total size reaches this limit; `0` disables the size limit |
-| `loggingConfig.rotateNative.frequency` | `none` | Rotate logs based on time; can be `daily`, `hourly`, or `none` to disable time-based rotation |
-| `loggingConfig.rotateNative.maxRetentionPeriod` | `0` | Delete old logs after they reach this age; `0` disables the age limit; otherwise specify hours with an `h` suffix, e.g. `720h` |
-| `loggingConfig.rotateNative.disableCompress` | `false` | Do not compress rotated log files |
+| `loggingConfig.rotateBuiltIn.maxSize` | `500MB` | Rotate logs after they reach this size; `0` disables size-based rotation |
+| `loggingConfig.rotateBuiltIn.maxRetentionSize` | `50GB` | Delete old logs after the total size reaches this limit; `0` disables the size limit |
+| `loggingConfig.rotateBuiltIn.frequency` | `none` | Rotate logs based on time; can be `daily`, `hourly`, or `none` to disable time-based rotation |
+| `loggingConfig.rotateBuiltIn.maxRetentionPeriod` | `0` | Delete old logs after they reach this age; `0` disables the age limit; otherwise specify hours with an `h` suffix, e.g. `720h` |
+| `loggingConfig.rotateBuiltIn.disableCompress` | `false` | Do not compress rotated log files |
 
 
 ### Database (customization required)
@@ -291,7 +291,7 @@ Note: When `hostNetwork` is enabled, a Service does not get created, in which ca
 ### Resources (customization optional)
 
 `logrotate` options are only used if the logrotate sidecar is enabled with `loggingConfig.rotateMode: external`.
-`logviewer` options are only used if using native Pelican log rotation with `loggingConfig.rotateMode: native`.
+`logviewer` options are only used if using built-in Pelican log rotation with `loggingConfig.rotateMode: built-in`.
 
 | Parameter | Default | Description |
 |---|---|---|

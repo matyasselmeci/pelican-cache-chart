@@ -131,7 +131,7 @@ its own CA there.  So we use a different directory here and in the Pelican confi
             {{- toYaml . | nindent 12 }}
             {{- end }}
 
-        {{- if eq .Values.loggingConfig.rotateMode "native" }}
+        {{- if eq .Values.loggingConfig.rotateMode "built-in" }}
         # ---- Log viewer sidecar ----
         - name: logviewer
           image: "alpine:latest"

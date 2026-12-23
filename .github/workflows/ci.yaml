@@ -92,14 +92,14 @@ jobs:
                   } else bad = 1
                 }
                 END {
-                  sidecar = mode == "native" ? "logviewer" : "logrotate"
-                  other = mode == "native" ? "logrotate" : "logviewer"
+                  sidecar = mode == "built-in" ? "logviewer" : "logrotate"
+                  other = mode == "built-in" ? "logrotate" : "logviewer"
                   if (bad || found["pelican-cache"] != 1 || found[sidecar] != 1 || found[other] != 0) exit 1
                 }
               '
           }
           for separate in false true; do
-            for mode in external native; do
+            for mode in external built-in; do
               check_mounts "$separate" "$mode" ${{ matrix.args }}
             done
           done
@@ -112,7 +112,7 @@ jobs:
           printf '%s\n' "$default" | grep -F 'Logging.Rotation.Disable: true'
           printf '%s\n' "$default" | grep -Fx '        size 500M'
           printf '%s\n' "$default" | grep -Fx '        rotate 10'
-          viewer="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=native)"
+          viewer="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=built-in)"
           printf '%s\n' "$viewer" | grep -F 'image: "alpine:latest"'
           printf '%s\n' "$viewer" | grep -F 'command: ["sleep", "infinity"]'
           printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.Frequency: "none"'
@@ -121,11 +121,11 @@ jobs:
           printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.MaxRetentionSize: "50GB"'
           printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.DisableCompress: false'
           if printf '%s\n' "$viewer" | grep -E 'logrotate|log-rotate-config'; then
-            echo "::error::Logrotate configuration is present in native mode"
+            echo "::error::Logrotate configuration is present in built-in mode"
             exit 1
           fi
           if printf '%s\n' "$viewer" | grep -F 'Logging.Rotation.Disable:'; then
-            echo "::error::Native rotation is disabled"
+            echo "::error::Built-in rotation is disabled"
             exit 1
           fi
 
@@ -134,13 +134,13 @@ jobs:
           current="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateExternal.size=50M --set loggingConfig.rotateExternal.count=0)"
           printf '%s\n' "$current" | grep -Fx '        size 50M'
           printf '%s\n' "$current" | grep -Fx '        rotate 0'
-          native="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=native --set loggingConfig.rotateNative.frequency=hourly --set loggingConfig.rotateNative.maxSize=42MB --set loggingConfig.rotateNative.maxRetentionPeriod=24h --set loggingConfig.rotateNative.maxRetentionSize=12GB --set loggingConfig.rotateNative.disableCompress=true)"
-          printf '%s\n' "$native" | grep -F 'Logging.Rotation.Frequency: "hourly"'
-          printf '%s\n' "$native" | grep -F 'Logging.Rotation.MaxSize: "42MB"'
-          printf '%s\n' "$native" | grep -F 'Logging.Rotation.MaxRetentionPeriod: "24h"'
-          printf '%s\n' "$native" | grep -F 'Logging.Rotation.MaxRetentionSize: "12GB"'
-          printf '%s\n' "$native" | grep -F 'Logging.Rotation.DisableCompress: true'
-          for mode in external native; do
+          built_in="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=built-in --set loggingConfig.rotateBuiltIn.frequency=hourly --set loggingConfig.rotateBuiltIn.maxSize=42MB --set loggingConfig.rotateBuiltIn.maxRetentionPeriod=24h --set loggingConfig.rotateBuiltIn.maxRetentionSize=12GB --set loggingConfig.rotateBuiltIn.disableCompress=true)"
+          printf '%s\n' "$built_in" | grep -F 'Logging.Rotation.Frequency: "hourly"'
+          printf '%s\n' "$built_in" | grep -F 'Logging.Rotation.MaxSize: "42MB"'
+          printf '%s\n' "$built_in" | grep -F 'Logging.Rotation.MaxRetentionPeriod: "24h"'
+          printf '%s\n' "$built_in" | grep -F 'Logging.Rotation.MaxRetentionSize: "12GB"'
+          printf '%s\n' "$built_in" | grep -F 'Logging.Rotation.DisableCompress: true'
+          for mode in external built-in; do
             for setting in rotateSize rotateCount; do
               if removed="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode="$mode" --set loggingConfig.rotateExternal.size=50M --set loggingConfig.rotateExternal.count=0 --set loggingConfig."$setting"=0 2>&1)"; then
                 echo "::error::Removed option $setting was not rejected in $mode mode"
@@ -153,11 +153,13 @@ jobs:
               printf '%s\n' "$removed" | grep -F "loggingConfig.$setting was removed; use loggingConfig.rotateExternal.$replacement instead"
             done
           done
-          if invalid="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode=invalid 2>&1)"; then
-            echo "::error::Invalid rotation mode was not rejected"
-            exit 1
-          fi
-          printf '%s\n' "$invalid" | grep -F 'loggingConfig.rotateMode must be "external" or "native"'
+          for mode in invalid native; do
+            if invalid="$(helm template test-release . ${{ matrix.args }} --set loggingConfig.rotateMode="$mode" 2>&1)"; then
+              echo "::error::Invalid rotation mode $mode was not rejected"
+              exit 1
+            fi
+            printf '%s\n' "$invalid" | grep -F 'loggingConfig.rotateMode must be "external" or "built-in"'
+          done
 
       - name: Check independent sidecar resources
         run: |
@@ -174,7 +176,7 @@ jobs:
               '
           }
           check_resources external logrotate 333m
-          check_resources native logviewer 777m
+          check_resources built-in logviewer 777m
 
   required-values:
     name: Required values validation

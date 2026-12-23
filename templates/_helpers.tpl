@@ -119,8 +119,8 @@ Validate required values and conditional requirements.
 {{- if hasKey .Values.loggingConfig "rotateCount" }}
   {{- fail "loggingConfig.rotateCount was removed; use loggingConfig.rotateExternal.count instead" }}
 {{- end }}
-{{- if not (has .Values.loggingConfig.rotateMode (list "external" "native")) }}
-  {{- fail "loggingConfig.rotateMode must be \"external\" or \"native\"" }}
+{{- if not (has .Values.loggingConfig.rotateMode (list "external" "built-in")) }}
+  {{- fail "loggingConfig.rotateMode must be \"external\" or \"built-in\"" }}
 {{- end }}
 {{- if eq $cacheStorageType "pvc" }}
   {{- if not .Values.cache.pvc.existingClaim }}

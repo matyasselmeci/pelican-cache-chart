@@ -75,11 +75,11 @@ So we mount it at cert-orig instead (see deployment.yaml). */}}
     {{- if eq .Values.loggingConfig.rotateMode "external" }}
     Logging.Rotation.Disable: true
     {{- else }}
-    Logging.Rotation.Frequency: {{ .Values.loggingConfig.rotateNative.frequency | quote }}
-    Logging.Rotation.MaxSize: {{ .Values.loggingConfig.rotateNative.maxSize | quote }}
-    Logging.Rotation.MaxRetentionPeriod: {{ .Values.loggingConfig.rotateNative.maxRetentionPeriod | quote }}
-    Logging.Rotation.MaxRetentionSize: {{ .Values.loggingConfig.rotateNative.maxRetentionSize | quote }}
-    Logging.Rotation.DisableCompress: {{ .Values.loggingConfig.rotateNative.disableCompress }}
+    Logging.Rotation.Frequency: {{ .Values.loggingConfig.rotateBuiltIn.frequency | quote }}
+    Logging.Rotation.MaxSize: {{ .Values.loggingConfig.rotateBuiltIn.maxSize | quote }}
+    Logging.Rotation.MaxRetentionPeriod: {{ .Values.loggingConfig.rotateBuiltIn.maxRetentionPeriod | quote }}
+    Logging.Rotation.MaxRetentionSize: {{ .Values.loggingConfig.rotateBuiltIn.maxRetentionSize | quote }}
+    Logging.Rotation.DisableCompress: {{ .Values.loggingConfig.rotateBuiltIn.disableCompress }}
     {{- end }}
     {{- if .Values.loggingConfig.cache }}
     Logging.Cache:
